@@ -1,5 +1,6 @@
 // Превключване между разделите
 function showSection(sectionId) {
+    closeModulesMenu();
     document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
     document.querySelectorAll('nav button').forEach(btn => btn.classList.remove('active'));
     document.getElementById('btn-modules').classList.remove('active');
@@ -21,6 +22,46 @@ function showSection(sectionId) {
         updateEuler();
     }
 }
+
+function toggleModulesMenu() {
+    const dropdown = document.querySelector('.dropdown');
+    const isOpen = dropdown.classList.toggle('open');
+    document.getElementById('btn-modules').setAttribute('aria-expanded', String(isOpen));
+    if (isOpen) {
+        positionModulesMenu();
+    }
+}
+
+function positionModulesMenu() {
+    const dropdown = document.querySelector('.dropdown');
+    const menu = document.getElementById('modules-menu');
+    menu.style.setProperty('--modules-menu-top', `${dropdown.getBoundingClientRect().bottom + 8}px`);
+}
+
+function closeModulesMenu() {
+    const dropdown = document.querySelector('.dropdown');
+    dropdown.classList.remove('open');
+    document.getElementById('btn-modules').setAttribute('aria-expanded', 'false');
+}
+
+document.addEventListener('click', event => {
+    if (!event.target.closest('.dropdown')) {
+        closeModulesMenu();
+    }
+});
+
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && document.querySelector('.dropdown').classList.contains('open')) {
+        closeModulesMenu();
+        document.getElementById('btn-modules').focus();
+    }
+});
+
+window.addEventListener('resize', () => {
+    if (document.querySelector('.dropdown').classList.contains('open')) {
+        positionModulesMenu();
+    }
+});
 
 // Дирихле
 function updateDirichlet() {
@@ -110,108 +151,582 @@ function updateEuler() {
     • Общ брой елементи в обединението (A ∪ B): <b>${onlyA} + ${onlyB} + ${intersection} = ${union}</b>`;
 }
 
-// Проверка на ребуса
+const puzzleTypeNames = {
+    addition: 'Събиране',
+    multiplication: 'Умножение',
+    subtraction: 'Изваждане'
+};
+
+const puzzleDifficultyNames = {
+    easy: 'Лесно',
+    medium: 'Средно',
+    hard: 'Трудно'
+};
+
+const puzzleBank = [
+    {
+        id: 'easy-addition',
+        type: 'addition',
+        difficulty: 'easy',
+        timeLimit: 90,
+        equation: '4A + B7 = 103',
+        prompt: 'Намери цифрите A и B. Буквите означават различни цифри.',
+        fields: [{ key: 'A', min: 0 }, { key: 'B', min: 1 }],
+        distinct: true,
+        solutions: [{ A: 6, B: 5 }],
+        hints: [
+            'Разпиши числата: 4A = 40 + A, а B7 = 10B + 7.',
+            'След заместване получаваш A + 10B = 56.',
+            'Единственото решение с различни цифри е B = 5 и A = 6.'
+        ],
+        steps: ['Записваме числата като 40 + A и 10B + 7.', 'От уравнението следва A + 10B = 56.', 'Поставяме B = 5 и получаваме A = 6. Проверка: 46 + 57 = 103.'],
+        wrongMessage: 'Провери разрядите: A е в единиците на първото число, а B — в десетиците на второто.'
+    },
+    {
+        id: 'easy-multiplication',
+        type: 'multiplication',
+        difficulty: 'easy',
+        timeLimit: 90,
+        equation: '□ × 7 = 42',
+        prompt: 'Коя цифра липсва? Провери, като умножиш намерената цифра по 7.',
+        fields: [{ key: 'X', min: 1 }],
+        solutions: [{ X: 6 }],
+        hints: ['Търсим число, което при умножение по 7 дава 42.', 'Обратното действие на умножението е делението.', '42 : 7 = 6.'],
+        steps: ['За да намерим липсващото число, делим 42 на 7.', '42 : 7 = 6. Проверка: 6 × 7 = 42.'],
+        wrongMessage: 'Провери умножението или използвай обратното действие: раздели 42 на 7.'
+    },
+    {
+        id: 'easy-subtraction',
+        type: 'subtraction',
+        difficulty: 'easy',
+        timeLimit: 90,
+        equation: '□7 − 12 = 35',
+        prompt: 'Намери липсващата цифра на десетиците.',
+        fields: [{ key: 'X', min: 1 }],
+        solutions: [{ X: 4 }],
+        hints: ['За да намериш умаляемото, събери 35 и 12.', 'Търсеното двуцифрено число е 47.', 'Липсващата цифра в 47 е 4.'],
+        steps: ['Умаляемото е 35 + 12 = 47.', 'Числото □7 трябва да е 47, затова липсващата цифра е 4.', 'Проверка: 47 − 12 = 35.'],
+        wrongMessage: 'При изваждане можеш да провериш с обратното действие: събери 35 и 12.'
+    },
+    {
+        id: 'medium-addition-all',
+        type: 'addition',
+        difficulty: 'medium',
+        timeLimit: 120,
+        equation: 'AB + BA = 132',
+        prompt: 'Намери всички възможни двойки различни цифри A и B, които правят равенството вярно.',
+        fields: [{ key: 'A', min: 1 }, { key: 'B', min: 1 }],
+        distinct: true,
+        solutions: [
+            { A: 3, B: 9 }, { A: 4, B: 8 }, { A: 5, B: 7 },
+            { A: 7, B: 5 }, { A: 8, B: 4 }, { A: 9, B: 3 }
+        ],
+        hints: [
+            'Запиши AB като 10A + B, а BA като 10B + A.',
+            'Тогава сборът е 11(A + B), следователно A + B = 12.',
+            'Избери различни ненулеви цифри със сбор 12 и запиши и разменените двойки.'
+        ],
+        steps: ['AB = 10A + B, а BA = 10B + A.', 'Затова AB + BA = 11(A + B) = 132 и A + B = 12.', 'Различните ненулеви цифри със сбор 12 са 3 и 9, 4 и 8, 5 и 7. И двете подредби дават шест решения.'],
+        wrongMessage: 'Провери дали цифрите са различни, ненулеви и дали сборът им е 12.'
+    },
+    {
+        id: 'medium-multiplication-all',
+        type: 'multiplication',
+        difficulty: 'medium',
+        timeLimit: 120,
+        equation: '2A × 3 = 7B',
+        prompt: 'Намери всички двойки различни цифри A и B, така че произведението да завършва на 7B.',
+        fields: [{ key: 'A', min: 0 }, { key: 'B', min: 0 }],
+        distinct: true,
+        solutions: [{ A: 4, B: 2 }, { A: 6, B: 8 }],
+        hints: [
+            'Числото 2A е 20 + A, а 7B е 70 + B.',
+            'От умножението следва 60 + 3A = 70 + B.',
+            'Провери цифрите A = 4, 5 и 6; отхвърли случая, в който A и B съвпадат.'
+        ],
+        steps: ['Записваме (20 + A) × 3 = 70 + B.', 'Получаваме 60 + 3A = 70 + B, тоест B = 3A − 10.', 'A = 4 дава B = 2; A = 5 дава B = 5 и се отхвърлят; A = 6 дава B = 8.'],
+        wrongMessage: 'Провери умножението на десетиците и единиците, а накрая изключи двойките с еднакви цифри.'
+    },
+    {
+        id: 'medium-subtraction',
+        type: 'subtraction',
+        difficulty: 'medium',
+        timeLimit: 120,
+        equation: '8A − B4 = 36',
+        prompt: 'Намери различните цифри A и B. В числото B4 цифрата B е на десетиците.',
+        fields: [{ key: 'A', min: 0 }, { key: 'B', min: 1 }],
+        distinct: true,
+        solutions: [{ A: 0, B: 4 }],
+        hints: [
+            'Запиши 8A като 80 + A, а B4 като 10B + 4.',
+            'След прехвърляне получаваш A − 10B = −40.',
+            'Пробвай B = 4; тогава A = 0.'
+        ],
+        steps: ['Записваме (80 + A) − (10B + 4) = 36.', 'След опростяване получаваме A − 10B = −40.', 'При B = 4 получаваме A = 0. Проверка: 80 − 44 = 36.'],
+        wrongMessage: 'Провери заемането при изваждането и не забравяй, че B е цифрата на десетиците в B4.'
+    },
+    {
+        id: 'hard-addition-all',
+        type: 'addition',
+        difficulty: 'hard',
+        timeLimit: 180,
+        equation: '2A5 + B3 = 348',
+        prompt: 'Намери всички различни цифри A и B, за които сборът е 348.',
+        fields: [{ key: 'A', min: 0 }, { key: 'B', min: 1 }],
+        distinct: true,
+        solutions: [{ A: 5, B: 9 }, { A: 6, B: 8 }, { A: 8, B: 6 }, { A: 9, B: 5 }],
+        hints: [
+            'Запиши 2A5 като 205 + 10A, а B3 като 10B + 3.',
+            'След събиране получаваш 208 + 10(A + B) = 348.',
+            'Търси различни цифри A и B със сбор 14; B е десетица, затова не може да е нула.'
+        ],
+        steps: ['Разписваме числата: 2A5 = 205 + 10A, B3 = 10B + 3.', 'От уравнението следва 208 + 10(A + B) = 348, тоест A + B = 14.', 'Изключваме A = B = 7. Остават (5,9), (6,8), (8,6) и (9,5).'],
+        wrongMessage: 'Провери сбора A + B и условието, че буквите означават различни цифри.'
+    },
+    {
+        id: 'hard-multiplication-all',
+        type: 'multiplication',
+        difficulty: 'hard',
+        timeLimit: 180,
+        equation: 'A3 × 3 = B9',
+        prompt: 'Намери всички различни цифри A и B, така че двуцифреното число A3, умножено по 3, да е B9.',
+        fields: [{ key: 'A', min: 1 }, { key: 'B', min: 1 }],
+        distinct: true,
+        solutions: [{ A: 1, B: 3 }, { A: 2, B: 6 }, { A: 3, B: 9 }],
+        hints: [
+            'Последната цифра на произведението е 9, а 3 × 3 = 9.',
+            'Пробвай A3 = 13, 23, 33, ... и умножи по 3.',
+            'Трите произведения, които са двуцифрени и завършват на 9, са 39, 69 и 99.'
+        ],
+        steps: ['Проверяваме двуцифрените числа, които завършват на 3.', '13 × 3 = 39, 23 × 3 = 69 и 33 × 3 = 99.', 'Получаваме (A,B) = (1,3), (2,6) и (3,9).'],
+        wrongMessage: 'Провери преноса при умножението и дали произведението завършва на 9.'
+    },
+    {
+        id: 'hard-subtraction-all',
+        type: 'subtraction',
+        difficulty: 'hard',
+        timeLimit: 180,
+        equation: '1A2 − B7 = 75',
+        prompt: 'Намери всички различни цифри A и B, за които изваждането е вярно.',
+        fields: [{ key: 'A', min: 0 }, { key: 'B', min: 1 }],
+        distinct: true,
+        solutions: [
+            { A: 0, B: 2 }, { A: 1, B: 3 }, { A: 2, B: 4 }, { A: 3, B: 5 },
+            { A: 4, B: 6 }, { A: 5, B: 7 }, { A: 6, B: 8 }, { A: 7, B: 9 }
+        ],
+        hints: [
+            'Запиши 1A2 като 102 + 10A, а B7 като 10B + 7.',
+            'Опростяването води до A − B = −2.',
+            'За всяка цифра A от 0 до 7 опитай B = A + 2.'
+        ],
+        steps: ['Записваме (102 + 10A) − (10B + 7) = 75.', 'След опростяване получаваме A − B = −2, тоест B = A + 2.', 'A може да е от 0 до 7, което дава осем двойки: (0,2), (1,3), (2,4), (3,5), (4,6), (5,7), (6,8), (7,9).'],
+        wrongMessage: 'Провери заемането и потърси връзката между цифрите A и B.'
+    }
+];
+
+let currentPuzzle = null;
+let currentPuzzleFoundSolutions = [];
+let currentPuzzleHintsUsed = 0;
+let currentPuzzleFinished = false;
+let previousPuzzleId = '';
+let puzzleTimerInterval = null;
+let puzzleSecondsRemaining = 0;
+const puzzleStats = { stars: 0, streak: 0, solved: 0 };
+
+function updatePuzzleStats() {
+    document.getElementById('puzzleStars').textContent = puzzleStats.stars;
+    document.getElementById('puzzleStreak').textContent = puzzleStats.streak;
+    document.getElementById('puzzleSolvedCount').textContent = puzzleStats.solved;
+}
+
+function setPuzzleFeedback(message, state) {
+    const feedback = document.getElementById('puzzleResultText');
+    feedback.textContent = message;
+    feedback.className = `puzzle-feedback ${state}`;
+    feedback.hidden = false;
+}
+
+function updatePuzzleFoundSolutions() {
+    document.getElementById('puzzleFoundCount').textContent =
+        `${currentPuzzleFoundSolutions.length} / ${currentPuzzle.solutions.length}`;
+    document.getElementById('puzzleFoundAnswers').innerHTML = currentPuzzleFoundSolutions
+        .map(index => `<span>${formatPuzzleSolution(currentPuzzle.solutions[index])}</span>`)
+        .join('');
+}
+
+function formatPuzzleSolution(solution) {
+    return Object.entries(solution).map(([key, value]) => `${key} = ${value}`).join(', ');
+}
+
+function renderPuzzleSolution() {
+    const solutionBox = document.getElementById('puzzleSolutionBox');
+    const solutions = currentPuzzle.solutions
+        .map(solution => `<li>${formatPuzzleSolution(solution)}</li>`)
+        .join('');
+    solutionBox.innerHTML = `
+        <h3>🧠 Разбор на ребуса</h3>
+        <ol>${currentPuzzle.steps.map(step => `<li>${step}</li>`).join('')}</ol>
+        <h4>${currentPuzzle.solutions.length > 1 ? 'Всички решения' : 'Решение'}</h4>
+        <ul>${solutions}</ul>
+    `;
+    solutionBox.hidden = false;
+}
+
+function loadNextPuzzle() {
+    clearInterval(puzzleTimerInterval);
+    puzzleTimerInterval = null;
+
+    const selectedDifficulty = document.getElementById('puzzleDifficulty').value;
+    const selectedType = document.getElementById('puzzleType').value;
+    const candidates = puzzleBank.filter(puzzle =>
+        (selectedDifficulty === 'all' || puzzle.difficulty === selectedDifficulty) &&
+        (selectedType === 'all' || puzzle.type === selectedType)
+    );
+    const alternatives = candidates.filter(puzzle => puzzle.id !== previousPuzzleId);
+    const pool = alternatives.length ? alternatives : candidates;
+    currentPuzzle = pool[Math.floor(Math.random() * pool.length)];
+    previousPuzzleId = currentPuzzle.id;
+    currentPuzzleFoundSolutions = [];
+    currentPuzzleHintsUsed = 0;
+    currentPuzzleFinished = false;
+
+    document.getElementById('puzzleTypeLabel').textContent = puzzleTypeNames[currentPuzzle.type];
+    document.getElementById('puzzleDifficultyLabel').textContent = puzzleDifficultyNames[currentPuzzle.difficulty];
+    document.getElementById('puzzlePrompt').textContent = currentPuzzle.prompt;
+    document.getElementById('puzzleEquation').textContent = currentPuzzle.equation;
+    document.getElementById('puzzleInputs').innerHTML = currentPuzzle.fields.map(field => `
+        <div class="puzzle-input-card">
+            <label for="puzzle-value-${field.key}">${field.key} =</label>
+            <input id="puzzle-value-${field.key}" type="number" min="${field.min}" max="9" inputmode="numeric" aria-label="Цифра ${field.key}">
+        </div>
+    `).join('');
+    document.getElementById('puzzleHintBox').hidden = true;
+    document.getElementById('puzzleHintBox').textContent = '';
+    document.getElementById('puzzleResultText').hidden = true;
+    document.getElementById('puzzleSolutionBox').hidden = true;
+    document.getElementById('puzzleNextButton').hidden = true;
+    document.getElementById('puzzleCheckButton').disabled = false;
+    document.getElementById('puzzleHintButton').disabled = false;
+    document.getElementById('puzzleHintButton').textContent = '💡 Подсказка 1/3';
+    document.getElementById('puzzleRevealButton').disabled = false;
+    updatePuzzleFoundSolutions();
+
+    const timerPanel = document.getElementById('puzzleTimerPanel');
+    const timerEnabled = document.getElementById('puzzleTimerEnabled').checked;
+    timerPanel.hidden = !timerEnabled;
+    if (timerEnabled) {
+        startPuzzleTimer();
+    }
+}
+
 function checkPuzzle() {
-    let a = parseInt(document.getElementById('valA').value);
-    let b = parseInt(document.getElementById('valB').value);
-    let resBox = document.getElementById('puzzleResultText');
-    resBox.style.display = 'block';
+    if (currentPuzzleFinished) return;
 
-    if (isNaN(a) || isNaN(b)) {
-        resBox.style.background = '#fef2f2';
-        resBox.style.borderLeft = '5px solid #ef4444';
-        resBox.innerHTML = '<strong>⚠️ Моля, попълни стойности и за двете букви!</strong>';
+    const values = {};
+    for (const field of currentPuzzle.fields) {
+        const input = document.getElementById(`puzzle-value-${field.key}`);
+        if (input.value.trim() === '') {
+            setPuzzleFeedback(`Попълни стойността на ${field.key}, преди да провериш.`, 'error');
+            input.focus();
+            return;
+        }
+
+        const value = Number(input.value);
+        if (!Number.isInteger(value) || value < field.min || value > 9) {
+            setPuzzleFeedback(`За ${field.key} въведи цифра от ${field.min} до 9.`, 'error');
+            input.focus();
+            return;
+        }
+        values[field.key] = value;
+    }
+
+    if (currentPuzzle.distinct && new Set(Object.values(values)).size !== Object.keys(values).length) {
+        puzzleStats.streak = 0;
+        updatePuzzleStats();
+        setPuzzleFeedback('Различните букви трябва да отговарят на различни цифри.', 'error');
         return;
     }
 
-    if (a === b) {
-        resBox.style.background = '#fef2f2';
-        resBox.style.borderLeft = '5px solid #ef4444';
-        resBox.innerHTML = '<strong>❌ Грешка:</strong> Различните букви трябва да отговарят на различни цифри!';
+    const solutionIndex = currentPuzzle.solutions.findIndex(solution =>
+        Object.keys(solution).every(key => solution[key] === values[key])
+    );
+    if (solutionIndex === -1) {
+        puzzleStats.streak = 0;
+        updatePuzzleStats();
+        setPuzzleFeedback(`Тази комбинация не прави равенството вярно. ${currentPuzzle.wrongMessage}`, 'error');
         return;
     }
 
-    let numAB = a * 10 + b;
-    let numBA = b * 10 + a;
+    if (currentPuzzleFoundSolutions.includes(solutionIndex)) {
+        setPuzzleFeedback('Това решение вече е намерено — потърси друга комбинация.', 'neutral');
+        return;
+    }
 
-    if (numAB + numBA === 132) {
-        resBox.style.background = '#ecfdf5';
-        resBox.style.borderLeft = '5px solid #10b981';
-        resBox.innerHTML = `<strong>🎉 Браво! Верен отговор!</strong><br>
-        Проверка: ${numAB} + ${numBA} = 132. Ти успешно разгада ребуса!`;
+    currentPuzzleFoundSolutions.push(solutionIndex);
+    updatePuzzleFoundSolutions();
+    if (currentPuzzleFoundSolutions.length === currentPuzzle.solutions.length) {
+        completePuzzle();
+        return;
+    }
+
+    currentPuzzle.fields.forEach(field => {
+        document.getElementById(`puzzle-value-${field.key}`).value = '';
+    });
+    document.getElementById(`puzzle-value-${currentPuzzle.fields[0].key}`).focus();
+    setPuzzleFeedback(
+        `Намерено решение ${currentPuzzleFoundSolutions.length} от ${currentPuzzle.solutions.length}! Продължи да търсиш останалите.`,
+        'success'
+    );
+}
+
+function completePuzzle() {
+    currentPuzzleFinished = true;
+    clearInterval(puzzleTimerInterval);
+    puzzleTimerInterval = null;
+    const starsEarned = currentPuzzleHintsUsed === 0 ? 3 : currentPuzzleHintsUsed === 1 ? 2 : 1;
+    puzzleStats.stars += starsEarned;
+    puzzleStats.solved++;
+    puzzleStats.streak++;
+    updatePuzzleStats();
+    document.getElementById('puzzleCheckButton').disabled = true;
+    document.getElementById('puzzleHintButton').disabled = true;
+    document.getElementById('puzzleRevealButton').disabled = true;
+    document.getElementById('puzzleNextButton').hidden = false;
+    document.getElementById('puzzleTimerMessage').textContent = 'Ребусът е решен!';
+    setPuzzleFeedback(`Браво! Намери всички решения и спечели ${starsEarned} ⭐.`, 'success');
+    renderPuzzleSolution();
+}
+
+function showPuzzleHint() {
+    if (currentPuzzleFinished || currentPuzzleHintsUsed >= currentPuzzle.hints.length) return;
+
+    currentPuzzleHintsUsed++;
+    const hintBox = document.getElementById('puzzleHintBox');
+    hintBox.innerHTML = `<strong>Подсказки</strong><ol>${currentPuzzle.hints
+        .slice(0, currentPuzzleHintsUsed)
+        .map(hint => `<li>${hint}</li>`)
+        .join('')}</ol>`;
+    hintBox.hidden = false;
+    const nextHint = currentPuzzleHintsUsed + 1;
+    const hintButton = document.getElementById('puzzleHintButton');
+    hintButton.textContent = nextHint <= currentPuzzle.hints.length
+        ? `💡 Подсказка ${nextHint}/${currentPuzzle.hints.length}`
+        : '💡 Всички подсказки';
+    hintButton.disabled = nextHint > currentPuzzle.hints.length;
+}
+
+function revealPuzzleSolution() {
+    if (currentPuzzleFinished) return;
+
+    currentPuzzleFinished = true;
+    clearInterval(puzzleTimerInterval);
+    puzzleTimerInterval = null;
+    puzzleStats.streak = 0;
+    updatePuzzleStats();
+    document.getElementById('puzzleCheckButton').disabled = true;
+    document.getElementById('puzzleHintButton').disabled = true;
+    document.getElementById('puzzleRevealButton').disabled = true;
+    document.getElementById('puzzleNextButton').hidden = false;
+    document.getElementById('puzzleTimerMessage').textContent = 'Решението е показано.';
+    setPuzzleFeedback('Ето решението. Опитай следващия ребус, за да спечелиш звезди.', 'neutral');
+    renderPuzzleSolution();
+}
+
+function updatePuzzleTimerDisplay() {
+    const minutes = Math.floor(puzzleSecondsRemaining / 60);
+    const seconds = puzzleSecondsRemaining % 60;
+    document.getElementById('puzzleTimerDisplay').textContent =
+        `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+}
+
+function startPuzzleTimer() {
+    clearInterval(puzzleTimerInterval);
+    puzzleSecondsRemaining = currentPuzzle.timeLimit;
+    document.getElementById('puzzleTimerPanel').hidden = false;
+    document.getElementById('puzzleTimerMessage').textContent = 'Време за текущия ребус';
+    updatePuzzleTimerDisplay();
+    puzzleTimerInterval = setInterval(() => {
+        puzzleSecondsRemaining--;
+        updatePuzzleTimerDisplay();
+        if (puzzleSecondsRemaining <= 0) {
+            clearInterval(puzzleTimerInterval);
+            puzzleTimerInterval = null;
+            document.getElementById('puzzleTimerMessage').textContent =
+                'Времето изтече — можеш да продължиш без ограничение.';
+        }
+    }, 1000);
+}
+
+function togglePuzzleTimer() {
+    const timerEnabled = document.getElementById('puzzleTimerEnabled').checked;
+    if (timerEnabled && !currentPuzzleFinished) {
+        startPuzzleTimer();
     } else {
-        resBox.style.background = '#fef2f2';
-        resBox.style.borderLeft = '5px solid #ef4444';
-        resBox.innerHTML = `<strong>❌ Опитай пак!</strong> Получи се ${numAB} + ${numBA} = ${numAB + numBA}, а търсим сбор 132.`;
+        clearInterval(puzzleTimerInterval);
+        puzzleTimerInterval = null;
+        document.getElementById('puzzleTimerPanel').hidden = true;
     }
 }
 
 // База със състезателни задачи за 5-6 клас (Модул 4)
-const examQuestions = [
-    {
-        q: "1. В тъмна стая има чекмедже с 10 черни и 10 бели чорапа. Най-малко колко чорапа трябва да извадим наслуки, за да сме сигурни, че имаме поне един чифт от един и същи цвят?",
-        options: ["2 чорапа", "3 чорапа", "11 чорапа", "12 чорапа"],
-        correct: 1,
-        explanation: "По Принципа на Дирихле имаме 2 цвята (кутии). При 3 извадени чорапа поне два ще са от един и същи цвят."
-    },
-    {
-        q: "2. В един клас от 28 ученици, 18 тренират футбол, а 15 тренират плуване. Всеки ученик тренира поне един от двата спорта. Колко ученици тренират и футбол, и плуване?",
-        options: ["3 ученици", "5 ученици", "7 ученици", "10 ученици"],
-        correct: 1,
-        explanation: "Използваме Кръговете на Ойлер: 18 + 15 - 28 = 33 - 28 = 5 ученици тренират и двата спорта."
-    },
-    {
-        q: "3. Ако двуцифреното число AB + BA = 154 и A > B, на колко е равна най-голямата възможна стойност на A?",
-        options: ["7", "8", "9", "6"],
-        correct: 2,
-        explanation: "AB + BA = 11 × (A + B) = 154, откъдето A + B = 14. За да е най-голямо A (цифра до 9), избираме A = 9 и B = 5 (95 + 59 = 154)."
-    },
-    {
-        q: "4. Охлюв се катери по стълб, висок 10 метра. През деня се изкачва с 3 метра нагоре, а през нощта се свлича с 2 метра надолу. На кой ден ще стигне върха?",
-        options: ["На 10-ия ден", "На 9-ия ден", "На 8-ия ден", "На 7-ия ден"],
-        correct: 2,
-        explanation: "За 7 денонощия се изкачва на 7 метра (по 1 метър на денонощие). На 8-ия ден изминава останалите 3 метра и стига върха, без да се свлича повече."
-    },
-    {
-        q: "5. Сборът на три последователни естествени числа е 72. Кое е най-голямото от тях?",
-        options: ["23", "24", "25", "26"],
-        correct: 2,
-        explanation: "Средното число е 72 : 3 = 24. Числата са 23, 24 и 25, като най-голямото е 25."
-    }
+const examQuestionBank = [
+    { topic: 'dirichlet', difficulty: 'basic', q: 'Разпредели 13 топки в 4 кутии. Какъв е най-малкият брой топки, който със сигурност ще има в някоя кутия?', options: ['3', '4', '5', '9'], correct: 1, steps: ['Ако във всяка кутия имаше най-много 3 топки, общо щяха да са най-много 4 × 3 = 12.', 'Остават 13 топки, затова поне една кутия съдържа 4 топки.'] },
+    { topic: 'dirichlet', difficulty: 'basic', q: 'В чекмеджето има чорапи в 3 различни цвята. Колко чорапа трябва да извадиш на тъмно, за да си сигурен, че имаш два от един цвят?', options: ['2', '3', '4', '6'], correct: 2, steps: ['В най-лошия случай първите 3 чорапа са по един от всеки цвят.', 'Четвъртият чорап непременно съвпада по цвят с един от тях.'] },
+    { topic: 'dirichlet', difficulty: 'basic', q: '17 топки се разпределят в 5 кутии. Кой е най-малкият брой топки, за който със сигурност има кутия с поне толкова?', options: ['3', '4', '5', '6'], correct: 1, steps: ['При най-равномерно разпределение всяка кутия може да получи по 3 топки — общо 15.', 'Остават още 2 топки, така че поне една кутия съдържа 4.'] },
+    { topic: 'dirichlet', difficulty: 'challenge', q: '25 ученици се разпределят в 6 отбора. Кое е най-малкото число, за което можеш да гарантираш, че поне един отбор има толкова ученици?', options: ['4', '5', '6', '7'], correct: 1, steps: ['Изчисляваме 25 : 6 = 4 остатък 1.', 'Ако във всеки отбор има най-много 4 ученици, ще разпределим само 24. Следователно някой отбор има поне 5.'] },
+    { topic: 'dirichlet', difficulty: 'challenge', q: '30 предмета се поставят в 7 кутии. Кое е най-малкото число, за което можеш да гарантираш, че поне една кутия съдържа толкова предмета?', options: ['3', '4', '5', '7'], correct: 1, steps: ['Сметката е 30 : 7 = 4 остатък 2.', 'С 3 предмета във всяка кутия биха се побрали само 21. Значи в някоя кутия има поне 4 предмета.'] },
+    { topic: 'dirichlet', difficulty: 'challenge', q: '100 ученици се разпределят в 9 групи. Кой е най-малкият брой ученици, който със сигурност има поне една група?', options: ['10', '11', '12', '13'], correct: 2, steps: ['Ако във всяка група има най-много 11 ученици, общо ще има 9 × 11 = 99.', 'Остава още един ученик, затова някоя група има поне 12.'] },
+
+    { topic: 'euler', difficulty: 'basic', q: '18 ученици играят футбол, 14 играят шах, а 6 играят и двете игри. Колко ученици играят поне една от тях?', options: ['20', '26', '32', '38'], correct: 1, steps: ['Събираме броевете: 18 + 14 = 32.', 'Шестимата, които играят и двете, са преброени два пъти, затова изваждаме 6: 32 − 6 = 26.'] },
+    { topic: 'euler', difficulty: 'basic', q: 'В група от 30 деца всички играят поне един спорт. 17 играят футбол, а 19 — баскетбол. Колко играят и двата спорта?', options: ['4', '6', '8', '36'], correct: 1, steps: ['Броят на децата в обединението е 30.', 'Общият брой 17 + 19 включва децата в пресечението два пъти: 17 + 19 − 30 = 6.'] },
+    { topic: 'euler', difficulty: 'basic', q: 'В клас от 25 ученици 14 учат английски и 13 учат немски. Всеки учи поне един от двата езика. Колко учат и двата?', options: ['1', '2', '3', '27'], correct: 1, steps: ['Сборът 14 + 13 = 27 брои учениците, които учат и двата езика, по два пъти.', 'Изваждаме общия брой ученици: 27 − 25 = 2.'] },
+    { topic: 'euler', difficulty: 'challenge', q: 'В клас от 40 ученици 22 учат английски, 18 учат немски, а 7 учат и двата езика. Колко не учат нито един от тези езици?', options: ['0', '7', '11', '15'], correct: 1, steps: ['Поне един език учат 22 + 18 − 7 = 33 ученици.', 'Нито един от езиците не учат 40 − 33 = 7 ученици.'] },
+    { topic: 'euler', difficulty: 'challenge', q: 'От 50 анкетирани 29 харесват филми, 26 — музика, а 12 — и двете. Колко не харесват нито едното?', options: ['5', '7', '12', '19'], correct: 1, steps: ['Поне едно харесват 29 + 26 − 12 = 43 души.', 'Останалите са 50 − 43 = 7 души.'] },
+    { topic: 'euler', difficulty: 'challenge', q: 'От 60 ученици 35 харесват математиката, 29 — природните науки, а 10 харесват и двете. Колко не харесват нито едното?', options: ['4', '6', '10', '14'], correct: 1, steps: ['Поне едното харесват 35 + 29 − 10 = 54 ученици.', 'Нито едното не харесват 60 − 54 = 6 ученици.'] },
+
+    { topic: 'sequences', difficulty: 'basic', q: 'Кое е следващото число в редицата 3, 6, 9, 12, ...?', options: ['14', '15', '16', '18'], correct: 1, steps: ['Разликата между съседните числа е 3.', 'Добавяме 3 към 12 и получаваме 15.'] },
+    { topic: 'sequences', difficulty: 'basic', q: 'Кое число продължава редицата 1, 4, 9, 16, ...?', options: ['20', '24', '25', '36'], correct: 2, steps: ['Числата са квадратите на 1, 2, 3 и 4.', 'Следва квадратът на 5: 5 × 5 = 25.'] },
+    { topic: 'sequences', difficulty: 'basic', q: 'Кое число следва в редицата 4, 8, 12, 16, ...?', options: ['18', '20', '22', '24'], correct: 1, steps: ['Всяко следващо число е с 4 по-голямо.', '16 + 4 = 20.'] },
+    { topic: 'sequences', difficulty: 'challenge', q: 'Кое е следващото число в редицата 2, 6, 18, 54, ...?', options: ['108', '126', '162', '216'], correct: 2, steps: ['Всяко число се получава, като предишното се умножи по 3.', '54 × 3 = 162.'] },
+    { topic: 'sequences', difficulty: 'challenge', q: 'Кое е следващото число в редицата 5, 9, 17, 33, ...?', options: ['49', '57', '65', '66'], correct: 2, steps: ['Разликите са 4, 8 и 16 — всяка следваща е двойно по-голяма.', 'Следващата разлика е 32, затова 33 + 32 = 65.'] },
+    { topic: 'sequences', difficulty: 'challenge', q: 'Кое число следва в редицата 1, 2, 4, 7, 11, ...?', options: ['14', '15', '16', '17'], correct: 2, steps: ['Разликите са 1, 2, 3 и 4.', 'Следващата разлика е 5, затова 11 + 5 = 16.'] },
+
+    { topic: 'combinatorics', difficulty: 'basic', q: 'По колко начина могат да се подредят 3 различни книги на рафт?', options: ['3', '6', '9', '12'], correct: 1, steps: ['За първото място има 3 избора, за второто — 2, а за третото — 1.', 'Общо: 3 × 2 × 1 = 6 начина.'] },
+    { topic: 'combinatorics', difficulty: 'basic', q: 'От 5 различни цвята избираш 2 за рисунка. Колко различни двойки можеш да избереш, ако редът няма значение?', options: ['5', '10', '20', '25'], correct: 1, steps: ['Има 5 × 4 = 20 подредени избора на два различни цвята.', 'Всяка двойка е преброена два пъти (червено-синьо и синьо-червено), затова 20 : 2 = 10.'] },
+    { topic: 'combinatorics', difficulty: 'basic', q: 'Четирима ученици избират председател и секретар. Един ученик не може да заеме и двете длъжности. По колко начина може да стане изборът?', options: ['8', '12', '16', '24'], correct: 1, steps: ['За председател има 4 избора.', 'За секретар остават 3 избора. Общо 4 × 3 = 12 начина.'] },
+    { topic: 'combinatorics', difficulty: 'challenge', q: 'Петима състезатели се класират на първо, второ и трето място. По колко начина може да стане това?', options: ['15', '30', '60', '125'], correct: 2, steps: ['За първо място има 5 избора, за второ — 4, за трето — 3.', 'Местата са различни, затова 5 × 4 × 3 = 60 начина.'] },
+    { topic: 'combinatorics', difficulty: 'challenge', q: 'Колко трицифрени числа могат да се образуват от цифрите 1, 2, 3, 4, 5 без повторение на цифра?', options: ['15', '30', '60', '125'], correct: 2, steps: ['За стотиците има 5 избора, за десетиците остават 4, а за единиците — 3.', 'Общо: 5 × 4 × 3 = 60 числа.'] },
+    { topic: 'combinatorics', difficulty: 'challenge', q: 'Колко четирицифрени кода започват с ненулева цифра и се образуват от цифрите 0, 1, 2, 3, 4, 5 без повторение?', options: ['240', '300', '360', '600'], correct: 1, steps: ['За първата цифра има 5 избора (1–5).', 'За останалите места има съответно 5, 4 и 3 избора. Общо 5 × 5 × 4 × 3 = 300 кода.'] },
+
+    { topic: 'induction', difficulty: 'basic', q: 'Кои са двете основни части на доказателство с математическа индукция?', options: ['Пример и чертеж', 'База и индукционна стъпка', 'Събиране и изваждане', 'Теза и контратеза'], correct: 1, steps: ['Първо проверяваме твърдението за началната стойност (база).', 'После доказваме, че ако е вярно за k, то е вярно и за k + 1.'] },
+    { topic: 'induction', difficulty: 'basic', q: 'За твърдение, което трябва да е вярно за всички естествени n ≥ 1, коя е началната проверка?', options: ['n = 0', 'n = 1', 'n = 2', 'n = 10'], correct: 1, steps: ['Началната стойност на множеството n ≥ 1 е 1.', 'Затова базата на индукцията проверява твърдението при n = 1.'] },
+    { topic: 'induction', difficulty: 'basic', q: 'За да докажем с индукция, че 1 + 3 + ... + (2n − 1) = n² за n ≥ 1, какво проверяваме в базовата стъпка?', options: ['1 = 1²', '1 + 3 = 2²', 'n = 0', '1 = 2'], correct: 0, steps: ['В базовата стъпка поставяме n = 1.', 'Лявата страна е 1, а дясната е 1² = 1. Равенството е вярно.'] },
+    { topic: 'induction', difficulty: 'challenge', q: 'При индукционната стъпка приемаме, че 1 + 2 + ... + k = k(k + 1)/2. Какво трябва да докажем?', options: ['1 + 2 + ... + k = k', '1 + 2 + ... + (k + 1) = (k + 1)(k + 2)/2', 'k(k + 1) = 2', 'Твърдението само за n = 1'], correct: 1, steps: ['Трябва да преминем от случая n = k към следващия случай n = k + 1.', 'Следователно доказваме 1 + 2 + ... + k + (k + 1) = (k + 1)(k + 2)/2.'] },
+    { topic: 'induction', difficulty: 'challenge', q: 'Сумата на първите n естествени числа е n(n + 1)/2. Каква е сумата при n = 10?', options: ['45', '50', '55', '100'], correct: 2, steps: ['Замествайки n с 10, получаваме 10 × 11 : 2.', 'Това е 110 : 2 = 55.'] },
+    { topic: 'induction', difficulty: 'challenge', q: 'При доказателство с индукция за 1 + 3 + ... + (2n − 1) = n² приемаме, че равенството е вярно за n = k. Какво трябва да получим за n = k + 1?', options: ['k² + 1', '(k + 1)²', '2k²', 'k + 2'], correct: 1, steps: ['Към сумата за n = k добавяме следващото нечетно число 2(k + 1) − 1 = 2k + 1.', 'Получаваме k² + 2k + 1 = (k + 1)².'] },
+
+    { topic: 'parity', difficulty: 'basic', q: 'Какво е четността на сбора на едно четно и едно нечетно число?', options: ['Винаги четен', 'Винаги нечетен', 'Винаги нула', 'Зависи от числата'], correct: 1, steps: ['Четното число е кратно на 2.', 'Като добавим нечетно число, получаваме нечетно число.'] },
+    { topic: 'parity', difficulty: 'basic', q: 'Каква е четността на сбора на четири нечетни числа?', options: ['Четен', 'Нечетен', 'Винаги 1', 'Не може да се определи'], correct: 0, steps: ['Сборът на две нечетни числа е четен.', 'Сборът на още две нечетни числа също е четен; четно + четно остава четно.'] },
+    { topic: 'parity', difficulty: 'basic', q: 'Каква е четността на произведението на две нечетни цели числа?', options: ['Четно', 'Нечетно', 'Винаги 1', 'Не може да се определи'], correct: 1, steps: ['Всяко нечетно цяло число има вида 2a + 1.', 'Произведението (2a + 1)(2b + 1) също е нечетно.'] },
+    { topic: 'parity', difficulty: 'challenge', q: 'Защо произведението на три последователни цели числа винаги се дели на 6?', options: ['Всички са четни', 'Едното е четно и едното се дели на 3', 'Всички се делят на 3', 'Сборът им е 6'], correct: 1, steps: ['Сред три последователни числа винаги има поне едно четно число.', 'Също така едно от тях се дели на 3. Следователно произведението се дели и на 2, и на 3, значи на 6.'] },
+    { topic: 'parity', difficulty: 'challenge', q: 'Каква е четността на сбора на две нечетни и едно четно число?', options: ['Четен', 'Нечетен', 'Винаги нула', 'Зависи от числата'], correct: 0, steps: ['Нечетно + нечетно = четно.', 'Четно + четно = четно.'] },
+    { topic: 'parity', difficulty: 'challenge', q: 'Защо произведението на две последователни цели числа n(n + 1) винаги е четно?', options: ['n е винаги четно', 'n + 1 е винаги четно', 'Едно от две последователни числа е четно', 'Произведението винаги е 2'], correct: 2, steps: ['Две последователни цели числа имат различна четност.', 'Едното е четно, затова произведението им се дели на 2.'] },
+
+    { topic: 'diophantine', difficulty: 'basic', q: 'Коя двойка цели числа (x, y) удовлетворява уравнението 2x + 3y = 7?', options: ['(1, 1)', '(2, 1)', '(3, 1)', '(2, 2)'], correct: 1, steps: ['Замествайки x = 2 и y = 1, получаваме 2 × 2 + 3 × 1.', '4 + 3 = 7, затова двойката е решение.'] },
+    { topic: 'diophantine', difficulty: 'basic', q: 'За да има цели решения уравнението 4x + 6y = c, кое условие трябва да изпълнява c?', options: ['c трябва да е нечетно', 'c трябва да се дели на 2', 'c трябва да е просто число', 'c трябва да е по-голямо от 10'], correct: 1, steps: ['И двете части 4x и 6y се делят на 2.', 'Затова и сборът им, а следователно и c, трябва да се дели на 2.'] },
+    { topic: 'diophantine', difficulty: 'basic', q: 'Колко решения в неотрицателни цели числа има уравнението x + y = 6?', options: ['5', '6', '7', '8'], correct: 2, steps: ['x може да бъде всяко цяло число от 0 до 6.', 'За всяка стойност на x има точно едно y = 6 − x, следователно има 7 решения.'] },
+    { topic: 'diophantine', difficulty: 'challenge', q: 'Колко решения в неотрицателни цели числа има уравнението 5x + 10y = 15?', options: ['1', '2', '3', 'Безкрайно много'], correct: 1, steps: ['Делим уравнението на 5: x + 2y = 3.', 'При y = 0 получаваме x = 3; при y = 1 — x = 1. За y ≥ 2 стойността на x е отрицателна, затова има 2 решения.'] },
+    { topic: 'diophantine', difficulty: 'challenge', q: 'Защо уравнението 8x + 12y = 7 няма цели решения?', options: ['Защото x и y трябва да са положителни', 'Защото НОД(8, 12) = 4 не дели 7', 'Защото 8 + 12 е четно', 'Защото 7 е просто число'], correct: 1, steps: ['Всеки сбор 8x + 12y се дели на НОД(8, 12) = 4.', 'Числото 7 не се дели на 4, затова равенството е невъзможно за цели x и y.'] },
+    { topic: 'diophantine', difficulty: 'challenge', q: 'Защо уравнението 9x + 15y = 7 няма цели решения?', options: ['Защото НОД(9, 15) = 3 не дели 7', 'Защото x и y трябва да са положителни', 'Защото 9 + 15 е нечетно', 'Защото 7 е нечетно'], correct: 0, steps: ['Всеки сбор 9x + 15y се дели на НОД(9, 15) = 3.', 'Числото 7 не се дели на 3, следователно цели решения няма.'] }
 ];
 
+const examTopicNames = {
+    dirichlet: 'Принцип на Дирихле',
+    euler: 'Кръгове на Ойлер',
+    sequences: 'Числови редици',
+    combinatorics: 'Комбинаторика',
+    induction: 'Математическа индукция',
+    parity: 'Принцип на паритета',
+    diophantine: 'Диофантови уравнения'
+};
+let activeExamQuestions = [];
 let timerInterval;
 let timeLeft = 15 * 60;
 
+function shuffled(items) {
+    const result = items.slice();
+    for (let i = result.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [result[i], result[j]] = [result[j], result[i]];
+    }
+    return result;
+}
+
+function getFilteredExamQuestions() {
+    const topic = document.getElementById('examTopicFilter').value;
+    const difficulty = document.getElementById('examDifficultyFilter').value;
+    return examQuestionBank.filter(item =>
+        (topic === 'all' || item.topic === topic) &&
+        (difficulty === 'all' || item.difficulty === difficulty)
+    );
+}
+
+function getExamQuestionLimit(available) {
+    const requestedCount = document.getElementById('examQuestionLimit').value;
+    return requestedCount === 'all' ? available : Math.min(Number(requestedCount), available);
+}
+
+function updateExamPreview() {
+    const available = getFilteredExamQuestions().length;
+    const questionCount = getExamQuestionLimit(available);
+    document.getElementById('examQuestionCount').textContent = questionCount
+        ? questionCount < available
+            ? `Ще решаваш ${questionCount} от ${available} подходящи задачи.`
+            : `Тестът включва всички ${questionCount} задачи за избраните тема и трудност.`
+        : 'Няма задачи за избраните настройки.';
+    document.querySelector('#examStartScreen button').disabled = questionCount === 0;
+}
+
+function renderQuizQuestions(container, questions, namePrefix) {
+    container.innerHTML = questions.map((item, index) => `
+        <div class="question-card">
+            <p class="question-topic">${examTopicNames[item.topic]} · ${item.difficulty === 'basic' ? 'Основно' : 'Предизвикателство'}</p>
+            <h4>${item.q}</h4>
+            <div class="options-list">
+                ${item.options.map((option, optionIndex) => `
+                    <label class="option-label">
+                        <input type="radio" name="${namePrefix}${index}" value="${optionIndex}">
+                        <span>${option}</span>
+                    </label>
+                `).join('')}
+            </div>
+        </div>
+    `).join('');
+}
+
+function getSelectedAnswers(questions, namePrefix) {
+    return questions.map((item, index) => {
+        const selected = document.querySelector(`input[name="${namePrefix}${index}"]:checked`);
+        return selected ? Number(selected.value) : -1;
+    });
+}
+
+function renderQuestionReviews(questions, answers) {
+    return questions.map((item, index) => {
+        const answer = answers[index];
+        const isCorrect = answer === item.correct;
+        const userAnswer = answer === -1 ? 'Няма отговор' : item.options[answer];
+        return `
+            <div class="question-card review-card ${isCorrect ? 'review-correct' : 'review-incorrect'}">
+                <h4>${item.q}</h4>
+                <p>${isCorrect ? '✅ Вярно!' : '❌ Този отговор не е верен.'}
+                    Твоят отговор: <strong>${userAnswer}</strong>.
+                    ${isCorrect ? '' : `Правилен отговор: <strong>${item.options[item.correct]}</strong>.`}
+                </p>
+                <details>
+                    <summary>${isCorrect ? 'Виж решението' : 'Разбери решението стъпка по стъпка'}</summary>
+                    <ol>${item.steps.map(step => `<li>${step}</li>`).join('')}</ol>
+                </details>
+            </div>
+        `;
+    }).join('');
+}
+
 function startExam() {
+    const filteredQuestions = getFilteredExamQuestions();
+    if (filteredQuestions.length === 0) {
+        updateExamPreview();
+        return;
+    }
+    const questionCount = getExamQuestionLimit(filteredQuestions.length);
+    activeExamQuestions = shuffled(filteredQuestions).slice(0, questionCount);
     document.getElementById('examStartScreen').style.display = 'none';
     document.getElementById('examResultScreen').style.display = 'none';
     document.getElementById('examActiveScreen').style.display = 'block';
 
-    timeLeft = 15 * 60;
+    timeLeft = Math.max(15 * 60, activeExamQuestions.length * 2 * 60);
     updateTimerDisplay();
-
-    const container = document.getElementById('questionsContainer');
-    container.innerHTML = '';
-
-    examQuestions.forEach((item, index) => {
-        let optionsHTML = '';
-        item.options.forEach((opt, optIndex) => {
-            optionsHTML += `
-                <label class="option-label">
-                    <input type="radio" name="q${index}" value="${optIndex}">
-                    <span>${opt}</span>
-                </label>
-            `;
-        });
-
-        container.innerHTML += `
-            <div class="question-card">
-                <h4>${item.q}</h4>
-                <div class="options-list">${optionsHTML}</div>
-            </div>
-        `;
-    });
+    renderQuizQuestions(document.getElementById('questionsContainer'), activeExamQuestions, 'q');
 
     clearInterval(timerInterval);
     timerInterval = setInterval(() => {
@@ -229,49 +744,139 @@ function startExam() {
 function updateTimerDisplay() {
     let minutes = Math.floor(timeLeft / 60);
     let seconds = timeLeft % 60;
-    document.getElementById('timerDisplay').innerText = 
+    document.getElementById('timerDisplay').innerText =
         `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
 }
 
 function submitExam() {
     clearInterval(timerInterval);
     document.getElementById('examActiveScreen').style.display = 'none';
-    
-    let score = 0;
-    let feedbackHTML = '';
 
-    examQuestions.forEach((item, index) => {
-        const selected = document.querySelector(`input[name="q${index}"]:checked`);
-        const userAnswer = selected ? parseInt(selected.value) : -1;
-        const isCorrect = (userAnswer === item.correct);
-
-        if (isCorrect) score++;
-
-        feedbackHTML += `
-            <div class="question-card" style="border-left: 5px solid ${isCorrect ? '#10b981' : '#ef4444'};">
-                <h4>${item.q}</h4>
-                <p>Твоят отговор: <strong>${userAnswer !== -1 ? item.options[userAnswer] : 'Няма отговор'}</strong> 
-                ${isCorrect ? '✅' : `❌ (Верен: <strong>${item.options[item.correct]}</strong>)`}</p>
-                <p style="color: #475569; font-size: 14px;">💡 <em>Решение: ${item.explanation}</em></p>
-            </div>
-        `;
-    });
-
+    const answers = getSelectedAnswers(activeExamQuestions, 'q');
+    const score = answers.filter((answer, index) => answer === activeExamQuestions[index].correct).length;
     const resultScreen = document.getElementById('examResultScreen');
     resultScreen.style.display = 'block';
     resultScreen.innerHTML = `
         <div class="result-summary">
-            <h3>🏆 Резултат от състезанието: ${score} от ${examQuestions.length} точки!</h3>
-            <p>${score === examQuestions.length ? 'Перфектно представяне! Готов си за олимпиадата!' : 'Страхотен опит! Разгледай обясненията по-долу.'}</p>
-            <button class="btn-check" onclick="startExam()" style="margin-top: 10px;">🔄 Опитай отново</button>
+            <h3>🏆 Резултат от състезанието: ${score} от ${activeExamQuestions.length} точки!</h3>
+            <p>${score === activeExamQuestions.length ? 'Перфектно представяне! Готов си за олимпиадата!' : 'Разгледай подробните обяснения за задачите, които са те затруднили.'}</p>
+            <button class="btn-check" onclick="startExam()" style="margin-top: 10px;">🔄 Нов разбъркан тест</button>
         </div>
         <h3 style="margin-top: 25px;">Подробен преглед на задачите:</h3>
-        ${feedbackHTML}
+        ${renderQuestionReviews(activeExamQuestions, answers)}
+        <button class="btn-check" onclick="showExamSetup()" style="margin-top: 10px;">Промени темата или трудността</button>
     `;
+}
+
+function showExamSetup() {
+    document.getElementById('examResultScreen').style.display = 'none';
+    document.getElementById('examStartScreen').style.display = 'block';
+}
+
+let duelQuestions = [];
+let duelPlayers = [];
+let duelScores = [];
+let duelAnswers = [];
+let duelTurn = 0;
+
+function startDuel() {
+    const firstName = document.getElementById('duelPlayer1').value.trim() || 'Играч 1';
+    const secondName = document.getElementById('duelPlayer2').value.trim() || 'Играч 2';
+    duelPlayers = [firstName, secondName];
+    duelScores = [0, 0];
+    duelAnswers = [[], []];
+    duelQuestions = shuffled(examQuestionBank).slice(0, 5);
+    duelTurn = 0;
+    document.getElementById('duelSetup').style.display = 'none';
+    document.getElementById('duelPassScreen').style.display = 'none';
+    document.getElementById('duelResultScreen').style.display = 'none';
+    renderDuelTurn();
+}
+
+function renderDuelTurn() {
+    document.getElementById('duelPassScreen').style.display = 'none';
+    document.getElementById('duelActiveScreen').style.display = 'block';
+    document.getElementById('duelTurnTitle').textContent = `${duelPlayers[duelTurn]} — ход ${duelTurn + 1} от 2`;
+    const feedback = document.getElementById('duelTurnFeedback');
+    feedback.textContent = '';
+    feedback.style.display = 'none';
+    renderQuizQuestions(document.getElementById('duelQuestionsContainer'), duelQuestions, 'duel-q');
+}
+
+function submitDuelTurn() {
+    const answers = getSelectedAnswers(duelQuestions, 'duel-q');
+    const unansweredIndex = answers.indexOf(-1);
+    if (unansweredIndex !== -1) {
+        const feedback = document.getElementById('duelTurnFeedback');
+        const unansweredCount = answers.filter(answer => answer === -1).length;
+        feedback.textContent = `Остава да отговориш на ${unansweredCount} ${unansweredCount === 1 ? 'задача' : 'задачи'}.`;
+        feedback.style.display = 'block';
+        document.querySelector(`input[name="duel-q${unansweredIndex}"]`).focus();
+        return;
+    }
+
+    duelAnswers[duelTurn] = answers;
+    duelScores[duelTurn] = answers.filter((answer, index) => answer === duelQuestions[index].correct).length;
+    document.getElementById('duelActiveScreen').style.display = 'none';
+
+    if (duelTurn === 0) {
+        document.getElementById('duelPassMessage').textContent =
+            `${duelPlayers[0]} приключи. Предайте устройството на ${duelPlayers[1]}; първите отговори остават скрити.`;
+        document.getElementById('duelPassScreen').style.display = 'block';
+        return;
+    }
+
+    showDuelResults();
+}
+
+function startNextDuelTurn() {
+    duelTurn = 1;
+    renderDuelTurn();
+}
+
+function showDuelResults() {
+    const resultScreen = document.getElementById('duelResultScreen');
+    const winnerText = duelScores[0] === duelScores[1]
+        ? 'Равенство! Отлична игра и от двамата.'
+        : `Победител: ${duelPlayers[duelScores[0] > duelScores[1] ? 0 : 1]}!`;
+    resultScreen.innerHTML = `
+        <div class="result-summary">
+            <h3>🏁 Резултат от двубоя</h3>
+            <p><strong id="duelScore1"></strong> · <span id="duelPoints1"></span></p>
+            <p><strong id="duelScore2"></strong> · <span id="duelPoints2"></span></p>
+            <p id="duelWinner"></p>
+            <button class="btn-check" onclick="resetDuel()">🔄 Нов двубой</button>
+        </div>
+        <h3>Подробни обяснения</h3>
+        <h4 id="duelReviewTitle1"></h4>
+        <div id="duelReview1"></div>
+        <h4 id="duelReviewTitle2"></h4>
+        <div id="duelReview2"></div>
+    `;
+    document.getElementById('duelScore1').textContent = duelPlayers[0];
+    document.getElementById('duelScore2').textContent = duelPlayers[1];
+    document.getElementById('duelPoints1').textContent = `${duelScores[0]} от ${duelQuestions.length} точки`;
+    document.getElementById('duelPoints2').textContent = `${duelScores[1]} от ${duelQuestions.length} точки`;
+    document.getElementById('duelWinner').textContent = winnerText;
+    document.getElementById('duelReviewTitle1').textContent = `Отговори на ${duelPlayers[0]}`;
+    document.getElementById('duelReviewTitle2').textContent = `Отговори на ${duelPlayers[1]}`;
+    document.getElementById('duelReview1').innerHTML = renderQuestionReviews(duelQuestions, duelAnswers[0]);
+    document.getElementById('duelReview2').innerHTML = renderQuestionReviews(duelQuestions, duelAnswers[1]);
+    resultScreen.style.display = 'block';
+}
+
+function resetDuel() {
+    document.getElementById('duelResultScreen').style.display = 'none';
+    document.getElementById('duelSetup').style.display = 'block';
+    document.getElementById('duelPlayer1').value = '';
+    document.getElementById('duelPlayer2').value = '';
 }
 
 // Начално зареждане на Модул 1
 updateDirichlet();
+updateExamPreview();
+updatePuzzleStats();
+loadNextPuzzle();
 
 // ===== ТЕОРИЯ =====
 function showTheory(topic) {
@@ -1098,7 +1703,7 @@ function updateEulerTheory() {
     
     // Кръг A
     ctx.beginPath();
-    ctx.arc(150, 150, 80, 0, 2 * Math.PI);
+    ctx.arc(185, 150, 95, 0, 2 * Math.PI);
     ctx.fillStyle = 'rgba(102, 126, 234, 0.3)';
     ctx.fill();
     ctx.lineWidth = 2;
@@ -1107,7 +1712,7 @@ function updateEulerTheory() {
     
     // Кръг B
     ctx.beginPath();
-    ctx.arc(350, 150, 80, 0, 2 * Math.PI);
+    ctx.arc(315, 150, 95, 0, 2 * Math.PI);
     ctx.fillStyle = 'rgba(118, 75, 162, 0.3)';
     ctx.fill();
     ctx.strokeStyle = '#764ba2';
@@ -1117,16 +1722,16 @@ function updateEulerTheory() {
     ctx.fillStyle = '#1e293b';
     ctx.font = 'bold 20px Arial';
     ctx.textAlign = 'center';
-    ctx.fillText(onlyA, 100, 155);
+    ctx.fillText(onlyA, 135, 155);
     ctx.fillText(intersection, 250, 155);
-    ctx.fillText(onlyB, 400, 155);
+    ctx.fillText(onlyB, 365, 155);
     
     // Етикети
     ctx.fillStyle = '#667eea';
     ctx.font = 'bold 14px Arial';
-    ctx.fillText('Множество A', 100, 50);
+    ctx.fillText('Множество A', 145, 50);
     ctx.fillStyle = '#764ba2';
-    ctx.fillText('Множество B', 400, 50);
+    ctx.fillText('Множество B', 355, 50);
     
     const result = document.getElementById('euler-result');
     result.innerHTML = `

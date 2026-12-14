@@ -9,14 +9,20 @@
 <body>
 
     <header>
-        <h1>📐 MathArena Junior</h1>
+        <div class="brand">
+            <div class="brand-mark" aria-hidden="true">π</div>
+            <div class="brand-copy">
+                <h1>MathArena <span>Junior</span></h1>
+                <p>Състезателна математика · 5.–6. клас</p>
+            </div>
+        </div>
         <nav>
             <button onclick="showSection('home')" class="active" id="btn-home">🏠 Начало</button>
             
             <!-- ОБЕДИНЕНО МЕНЮ: ИНТЕРАКТИВНИ МОДУЛИ -->
             <div class="dropdown">
-                <button class="dropdown-btn" id="btn-modules">📖 Интерактивни модули ▼</button>
-                <div class="dropdown-content">
+                <button class="dropdown-btn" id="btn-modules" type="button" aria-expanded="false" aria-controls="modules-menu" onclick="toggleModulesMenu()">📖 Интерактивни модули ▼</button>
+                <div class="dropdown-content" id="modules-menu">
                     <a href="#" onclick="showSection('theory'); showTheory('dirichlet-theory'); return false;">🎯 Дирихле</a>
                     <a href="#" onclick="showSection('theory'); showTheory('euler-theory'); return false;">🔵 Кръгове на Ойлер</a>
                     <a href="#" onclick="showSection('theory'); showTheory('combinatorics'); return false;">📊 Комбинаторика</a>
@@ -38,15 +44,73 @@
 
     <main>
         <!-- НАЧАЛНА СТРАНИЦА -->
-        <section id="home" class="section active">
-            <h2>Добре дошли в MathArena Junior! 🚀</h2>
-            <p>Тази платформа е създадена специално за ученици в 5. и 6. клас, които се подготвят за математически състезания и олимпиади.</p>
-            <p>Изберете модул от горното меню, за да разгледате интерактивните уроци, симулации и тренажори.</p>
-            <ul>
-                <li>✨ Визуализация на абстрактни понятия</li>
-                <li>🎯 Задачи с автоматична проверка</li>
-                <li>🏆 Подготовка за състезания от високо ниво</li>
-            </ul>
+        <section id="home" class="section home-section active">
+            <div class="home-hero">
+                <div class="hero-copy">
+                    <p class="hero-eyebrow"><span></span> ТВОЯТА АРЕНА ЗА ГОЛЕМИ ИДЕИ</p>
+                    <h2>Математиката е по-интересна, <span>когато я откриваш.</span></h2>
+                    <p class="hero-description">Решавай загадки, изследвай закономерности и тренирай за състезания — стъпка по стъпка и с много любопитство.</p>
+                    <div class="hero-actions">
+                        <button class="hero-button hero-button-primary" onclick="showSection('theory'); showTheory('dirichlet-theory')">Започни да учиш <span aria-hidden="true">→</span></button>
+                        <button class="hero-button hero-button-secondary" onclick="showSection('games')">Разгледай игрите</button>
+                    </div>
+                    <div class="hero-stats">
+                        <div><strong>7</strong><span>теми за откриване</span></div>
+                        <div><strong>42</strong><span>състезателни задачи</span></div>
+                        <div><strong>∞</strong><span>начини да помислиш</span></div>
+                    </div>
+                </div>
+                <div class="hero-art" aria-hidden="true">
+                    <div class="hero-orbit hero-orbit-one"></div>
+                    <div class="hero-orbit hero-orbit-two"></div>
+                    <div class="math-float math-float-one">π</div>
+                    <div class="math-float math-float-two">Σ</div>
+                    <div class="math-float math-float-three">√x</div>
+                    <div class="hero-math-card">
+                        <div class="math-card-dots"><i></i><i></i><i></i></div>
+                        <p>ЕДНА МАЛКА ЗАГАДКА</p>
+                        <strong>12 ÷ 3 <span>+</span> x <span>=</span> 9</strong>
+                        <div class="math-card-line"></div>
+                        <small>Намери x и отключи отговора.</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="home-discover">
+                <div class="home-section-heading">
+                    <div>
+                        <p class="section-eyebrow">ИЗБЕРИ СВОЯ СЛЕДВАЩ ХОД</p>
+                        <h2>Къде ще те отведе любопитството?</h2>
+                    </div>
+                    <p>Всеки раздел е нов начин да мислиш, да пробваш и да откриваш.</p>
+                </div>
+                <div class="home-tiles">
+                    <button class="home-tile tile-theory" onclick="showSection('theory'); showTheory('dirichlet-theory')">
+                        <span class="tile-icon">📚</span>
+                        <span class="tile-title">Интерактивни модули</span>
+                        <span class="tile-description">Разгледай 7 теми с теория, примери и симулации.</span>
+                        <span class="tile-link">Разгледай модулите <b>↗</b></span>
+                    </button>
+                    <button class="home-tile tile-games" onclick="showSection('games')">
+                        <span class="tile-icon">🎮</span>
+                        <span class="tile-title">Играй и мисли</span>
+                        <span class="tile-description">Логически пъзели и математически миниигри.</span>
+                        <span class="tile-link">Към игрите <b>↗</b></span>
+                    </button>
+                    <button class="home-tile tile-exam" onclick="showSection('exam')">
+                        <span class="tile-icon">🏆</span>
+                        <span class="tile-title">Влез в състезанието</span>
+                        <span class="tile-description">Избери тема, ниво и предизвикай себе си.</span>
+                        <span class="tile-link">Започни тест <b>↗</b></span>
+                    </button>
+                    <button class="home-tile tile-puzzle" onclick="showSection('puzzle')">
+                        <span class="tile-icon">🔐</span>
+                        <span class="tile-title">Разкодирай ребуса</span>
+                        <span class="tile-description">Намери цифрите, скрити зад буквите.</span>
+                        <span class="tile-link">Реши загадката <b>↗</b></span>
+                    </button>
+                </div>
+            </div>
         </section>
 
         <!-- ТЕОРИЯ -->
@@ -129,27 +193,83 @@
 
         <!-- МОДУЛ 3: ТРЕНАЖОР ЗА РЕБУСИ -->
         <section id="puzzle" class="section">
-            <h2>🧩 Тренажор за криптирани математически ребуси</h2>
-            <p>Замени всяка буква с точна цифра, така че събирането да е вярно. (Напомняне: на различни букви отговарят различни цифри!)</p>
-            
-            <div class="puzzle-box">
-                <div class="puzzle-equation">AB + BA = 132</div>
-                
-                <div class="inputs-grid">
-                    <div class="input-card">
-                        <label>A =</label>
-                        <input type="number" id="valA" min="0" max="9">
-                    </div>
-                    <div class="input-card">
-                        <label>B =</label>
-                        <input type="number" id="valB" min="0" max="9">
-                    </div>
-                </div>
+            <h2>🧩 Арена за математически ребуси</h2>
+            <p>Избери ниво и вид загадка. В някои рундове има повече от едно решение — открий ги всичките!</p>
 
-                <button class="btn-check" onclick="checkPuzzle()">Провери отговора</button>
+            <div class="puzzle-dashboard">
+                <div class="puzzle-stat">
+                    <span>⭐ Звезди</span>
+                    <strong id="puzzleStars">0</strong>
+                </div>
+                <div class="puzzle-stat">
+                    <span>🔥 Серия</span>
+                    <strong id="puzzleStreak">0</strong>
+                </div>
+                <div class="puzzle-stat">
+                    <span>✅ Решени</span>
+                    <strong id="puzzleSolvedCount">0</strong>
+                </div>
             </div>
 
-            <div class="explanation" id="puzzleResultText" style="display: none;"></div>
+            <div class="puzzle-controls">
+                <div class="puzzle-filter">
+                    <label for="puzzleDifficulty">Ниво</label>
+                    <select id="puzzleDifficulty" onchange="loadNextPuzzle()">
+                        <option value="easy">Лесно</option>
+                        <option value="medium">Средно</option>
+                        <option value="hard">Трудно</option>
+                        <option value="all">Случайно ниво</option>
+                    </select>
+                </div>
+                <div class="puzzle-filter">
+                    <label for="puzzleType">Вид ребус</label>
+                    <select id="puzzleType" onchange="loadNextPuzzle()">
+                        <option value="all">Всички видове</option>
+                        <option value="addition">Събиране</option>
+                        <option value="multiplication">Умножение</option>
+                        <option value="subtraction">Изваждане</option>
+                    </select>
+                </div>
+                <label class="puzzle-timer-toggle" for="puzzleTimerEnabled">
+                    <input type="checkbox" id="puzzleTimerEnabled" onchange="togglePuzzleTimer()">
+                    <span>⏱️ Предизвикай се с таймер</span>
+                </label>
+                <div id="puzzleTimerPanel" class="puzzle-timer-panel" hidden role="status">
+                    <strong id="puzzleTimerDisplay">01:30</strong>
+                    <span id="puzzleTimerMessage">Време за текущия ребус</span>
+                </div>
+                <button class="btn-check puzzle-new-button" onclick="loadNextPuzzle()">🔄 Нов ребус</button>
+            </div>
+
+            <div class="puzzle-box">
+                <div class="puzzle-meta">
+                    <span id="puzzleTypeLabel"></span>
+                    <span id="puzzleDifficultyLabel"></span>
+                </div>
+                <p id="puzzlePrompt" class="puzzle-prompt"></p>
+                <div class="puzzle-equation" id="puzzleEquation"></div>
+                <div class="inputs-grid puzzle-inputs" id="puzzleInputs"></div>
+
+                <div class="puzzle-actions">
+                    <button class="btn-check" id="puzzleCheckButton" onclick="checkPuzzle()">Провери решението</button>
+                    <button class="btn-check puzzle-secondary-button" id="puzzleHintButton" onclick="showPuzzleHint()">💡 Подсказка 1/3</button>
+                    <button class="btn-check puzzle-secondary-button" id="puzzleRevealButton" onclick="revealPuzzleSolution()">Покажи решението</button>
+                </div>
+
+                <div class="puzzle-progress">
+                    <div class="puzzle-progress-heading">
+                        <strong>Намерени решения</strong>
+                        <span id="puzzleFoundCount">0 / 1</span>
+                    </div>
+                    <div id="puzzleFoundAnswers" class="puzzle-found-answers"></div>
+                </div>
+
+                <div id="puzzleHintBox" class="puzzle-hint" hidden></div>
+                <div id="puzzleResultText" class="puzzle-feedback" hidden role="status"></div>
+                <div id="puzzleSolutionBox" class="puzzle-solution" hidden></div>
+                <p class="puzzle-star-guide">⭐ 3 звезди без подсказки · 2 с една подсказка · 1 с повече подсказки</p>
+                <button class="btn-check puzzle-next-button" id="puzzleNextButton" onclick="loadNextPuzzle()" hidden>Следващ ребус →</button>
+            </div>
         </section>
 
         <!-- МОДУЛ 5: МИНИ ИГРИ -->
@@ -197,14 +317,68 @@
                     <div id="game3-feedback" class="explanation" style="display: none;"></div>
                 </div>
             </div>
+
+            <div class="duel-section">
+                <div class="duel-section-heading">
+                    <h3>🤝 Предизвикай приятел</h3>
+                    <p>Отделно предизвикателство: играчите решават един и същ тест поред. Отговорите и резултатът се разкриват след двата хода.</p>
+                </div>
+                <div class="duel-card">
+                    <div id="duelSetup">
+                        <label for="duelPlayer1">Първи играч</label>
+                        <input type="text" id="duelPlayer1" maxlength="24" placeholder="Име на първия играч">
+                        <label for="duelPlayer2">Втори играч</label>
+                        <input type="text" id="duelPlayer2" maxlength="24" placeholder="Име на втория играч">
+                        <button class="btn-check" onclick="startDuel()">🚀 Започни двубоя</button>
+                    </div>
+                    <div id="duelPassScreen" style="display: none;">
+                        <p id="duelPassMessage" role="status"></p>
+                        <button class="btn-check" onclick="startNextDuelTurn()">Готово — започва вторият играч</button>
+                    </div>
+                    <div id="duelActiveScreen" style="display: none;">
+                        <h4 id="duelTurnTitle"></h4>
+                        <p>Отговори на всички 5 задачи. Резултатът няма да се показва до края на двубоя.</p>
+                        <p id="duelTurnFeedback" class="duel-error" role="alert" style="display: none;"></p>
+                        <div id="duelQuestionsContainer"></div>
+                        <button class="btn-check" onclick="submitDuelTurn()">Предай отговорите</button>
+                    </div>
+                    <div id="duelResultScreen" style="display: none;"></div>
+                </div>
+            </div>
         </section>
 
         <!-- МОДУЛ 4: СЪСТЕЗАТЕЛНА ЗАЛА -->
         <section id="exam" class="section">
-            <h2>🏆 Состезателна зала (Mock Exam Arena)</h2>
-            <p>Тествай бързината и знанията си! Имаш <strong>15 минути</strong> да решиш 5 подбрани състезателни задачи за 5. и 6. клас.</p>
+            <h2>🏆 Състезателна зала (Mock Exam Arena)</h2>
+            <p>Избери тема, трудност и брой задачи. Задачите се разбъркват при всяко стартиране; времето е 2 минути на задача, но не по-малко от 15 минути.</p>
 
             <div id="examStartScreen">
+                <div class="exam-filters">
+                    <label for="examTopicFilter">Тема</label>
+                    <select id="examTopicFilter" onchange="updateExamPreview()">
+                        <option value="all">Всички теми</option>
+                        <option value="dirichlet">Принцип на Дирихле</option>
+                        <option value="euler">Кръгове на Ойлер</option>
+                        <option value="sequences">Числови редици</option>
+                        <option value="combinatorics">Комбинаторика</option>
+                        <option value="induction">Математическа индукция</option>
+                        <option value="parity">Принцип на паритета</option>
+                        <option value="diophantine">Диофантови уравнения</option>
+                    </select>
+                    <label for="examDifficultyFilter">Трудност</label>
+                    <select id="examDifficultyFilter" onchange="updateExamPreview()">
+                        <option value="all">Всички нива</option>
+                        <option value="basic">Основно</option>
+                        <option value="challenge">Предизвикателство</option>
+                    </select>
+                    <label for="examQuestionLimit">Брой задачи</label>
+                    <select id="examQuestionLimit" onchange="updateExamPreview()">
+                        <option value="10" selected>10 задачи</option>
+                        <option value="20">20 задачи</option>
+                        <option value="all">Всички подходящи</option>
+                    </select>
+                </div>
+                <p id="examQuestionCount" class="exam-question-count" role="status"></p>
                 <button class="btn-check" onclick="startExam()">🚀 Стартирай пробния тест</button>
             </div>
 
